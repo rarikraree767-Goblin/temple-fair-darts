@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Prompt', 'Kanit', system-ui, sans-serif;
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    background: radial-gradient(circle at top, #311b63 0%, #1b1035 55%, #110823 100%);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Kanit', 'Prompt', system-ui, sans-serif;
+  }
+}
+
+@keyframes bulb-glow {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1.08);
+    filter: brightness(1.25);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+    filter: brightness(0.75);
+  }
+}
+
+@keyframes fever-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.85), 0 0 28px rgba(245, 158, 11, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(244, 63, 94, 0.9), 0 0 40px rgba(244, 63, 94, 0.7);
+  }
+}
+
+.animate-bulb {
+  animation: bulb-glow 1.5s ease-in-out infinite;
+}
+
+.animate-bulb-fever {
+  animation: bulb-glow 0.42s ease-in-out infinite;
+}
+
+.animate-fever-frame {
+  animation: fever-pulse 0.7s ease-in-out infinite;
+}
+
+.carnival-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #dc2626 0px,
+    #dc2626 14px,
+    #fef3c7 14px,
+    #fef3c7 28px
+  );
+}
+
+.vintage-sign {
+  background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+  border: 3px solid #fbbf24;
+  box-shadow:
+    0 6px 0 #450a0a,
+    0 12px 24px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 2px rgba(254, 243, 199, 0.35);
+}
+
+.canvas-play-surface {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
