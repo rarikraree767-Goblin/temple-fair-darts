@@ -1,5 +1,15 @@
 import { useState } from 'react'
-import { BookOpen, Play, Sparkles, User, Volume2, VolumeX } from 'lucide-react'
+import {
+  BookOpen,
+  ExternalLink,
+  LogIn,
+  LogOut,
+  Play,
+  Sparkles,
+  User,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import {
   DIFFICULTY_META,
   SUBJECT_LIST,
@@ -17,6 +27,11 @@ interface HomeScreenProps {
   customQuestionCount: number
   leaderboard: LeaderboardEntry[]
   muted: boolean
+  signedInEmail: string | null
+  authError: string | null
+  popupBlocked: boolean
+  onSignIn: () => void
+  onSignOut: () => void
   onChangePlayerName: (name: string) => void
   onSelectSubject: (subject: SubjectId) => void
   onSelectDifficulty: (difficulty: Difficulty) => void
@@ -32,6 +47,11 @@ export function HomeScreen({
   customQuestionCount,
   leaderboard,
   muted,
+  signedInEmail,
+  authError,
+  popupBlocked,
+  onSignIn,
+  onSignOut,
   onChangePlayerName,
   onSelectSubject,
   onSelectDifficulty,
@@ -56,42 +76,85 @@ export function HomeScreen({
 
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-4 pb-10 pt-2 sm:px-6">
         {/* Top bar controls */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={onOpenTeacherMode}
-            className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-indigo-950/80 px-3.5 py-2 text-sm font-medium text-amber-100 transition hover:border-amber-300 hover:bg-indigo-900 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-indigo-950/80 px-3.5 py-2 text-xs font-medium text-amber-100 transition hover:border-amber-300 hover:bg-indigo-900 cursor-pointer sm:text-sm"
           >
             <BookOpen className="h-4 w-4 text-amber-300" />
             <span>โหมดครู / คลังข้อสอบ ({customQuestionCount})</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-indigo-950/80 px-3 py-2 text-sm font-medium text-amber-100 transition hover:border-amber-300 hover:bg-indigo-900 cursor-pointer"
-          >
-            {muted ? (
-              <>
-                <VolumeX className="h-4 w-4 text-rose-400" />
-                <span className="hidden sm:inline">ปิดเสียง</span>
-              </>
+          <div className="flex items-center gap-2">
+            {signedInEmail ? (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={`ลงชื่อเข้าใช้แล้ว: ${signedInEmail}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-950/60 px-3 py-2 text-xs font-medium text-emerald-200 transition hover:bg-emerald-900/70 cursor-pointer sm:text-sm"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="max-w-[120px] truncate sm:max-w-[180px]">
+                  {signedInEmail}
+                </span>
+                <LogOut className="h-3.5 w-3.5 text-emerald-300" />
+              </button>
             ) : (
-              <>
-                <Volume2 className="h-4 w-4 text-emerald-400" />
-                <span className="hidden sm:inline">เปิดเสียง</span>
-              </>
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300/50 bg-sky-500/20 px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-500/35 cursor-pointer sm:text-sm"
+              >
+                <LogIn className="h-4 w-4 text-sky-300" />
+                <span>เข้าสู่ระบบ Google (บันทึกออนไลน์)</span>
+              </button>
             )}
-          </button>
+
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={muted ? 'เปิดเสียง' : 'ปิดเสียง'}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-indigo-950/80 px-3 py-2 text-sm font-medium text-amber-100 transition hover:border-amber-300 hover:bg-indigo-900 cursor-pointer"
+            >
+              {muted ? (
+                <>
+                  <VolumeX className="h-4 w-4 text-rose-400" />
+                  <span className="hidden sm:inline">ปิดเสียง</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="h-4 w-4 text-emerald-400" />
+                  <span className="hidden sm:inline">เปิดเสียง</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
+
+        {authError && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/50 bg-amber-950/75 px-4 py-2.5 text-xs text-amber-100 sm:text-sm">
+            <span>{authError}</span>
+            {popupBlocked && typeof window !== 'undefined' && (
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1 font-bold text-indigo-950 hover:bg-amber-300"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Open in Browser to Sign In
+              </a>
+            )}
+          </div>
+        )}
 
         {/* Vintage Temple Fair Signboard */}
         <header className="relative overflow-hidden rounded-3xl p-1 carnival-stripes shadow-2xl">
           <div className="vintage-sign rounded-[20px] px-5 py-6 text-center sm:py-8">
             <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold tracking-wide text-amber-200 border border-amber-300/40">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              ซุ้มเกมงานวัดดิจิทัล 2D
+              ซุ้มเกมงานวัดดิจิทัล 2D • Leaderboard ออนไลน์ข้ามเครื่อง
             </div>
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-amber-200 drop-shadow-[0_3px_0_rgba(69,10,10,0.95)] sm:text-5xl">
               🎈 ปาลูกโป่งงานวัดพิชิตความรู้ 🎯
@@ -115,7 +178,7 @@ export function HomeScreen({
             <input
               id="player-nickname"
               type="text"
-              maxLength={20}
+              maxLength={30}
               value={playerName}
               onChange={(e) => {
                 onChangePlayerName(e.target.value)
@@ -250,8 +313,11 @@ export function HomeScreen({
           </div>
         </section>
 
-        {/* Leaderboard Preview on Home Screen */}
-        <LeaderboardCard entries={leaderboard} />
+        {/* Live Online Leaderboard */}
+        <LeaderboardCard
+          entries={leaderboard}
+          title="🏆 กระดานผู้นำออนไลน์ (Leaderboard ทุกเครื่อง)"
+        />
       </main>
     </div>
   )

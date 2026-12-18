@@ -1,18 +1,29 @@
+import {
+  addDoc,
+  collection,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  type Timestamp,
+  type Unsubscribe,
+} from 'firebase/firestore'
+import { db, handleFirestoreError, OperationType } from '../firebase'
 import type { GameResult, LeaderboardEntry, SubjectId } from '../types/game'
 
-const LEADERBOARD_KEY = 'temple_fair_darts_leaderboard_v1'
 const PLAYER_NAME_KEY = 'temple_fair_darts_player_name_v1'
-const MAX_ENTRIES = 50
+const LEADERBOARD_COLLECTION = 'leaderboard'
 
 export interface SaveScoreOutcome {
-  entry: LeaderboardEntry
-  allEntries: LeaderboardEntry[]
-  overallRank: number
-  subjectRank: number
+  entryId: string | null
+  overallRank: number | null
+  subjectRank: number | null
   isNewBestOverall: boolean
   isNewPersonalBest: boolean
   pointsToNextRank: number | null
   nextRankPlayer: string | null
+  savedOnline: boolean
 }
 
 export function loadPlayerName(): string {
@@ -31,91 +42,145 @@ export function savePlayerName(name: string): void {
   }
 }
 
-export function loadLeaderboard(): LeaderboardEntry[] {
-  try {
-    const raw = localStorage.getItem(LEADERBOARD_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed
-  } catch {
-    return []
+function toIsoDate(val: unknown): string {
+  if (val && typeof (val as Timestamp).toDate === 'function') {
+    return (val as Timestamp).toDate().toISOString()
   }
+  if (typeof val === 'string') return val
+  return new Date().toISOString()
 }
 
-function sortEntries(entries: LeaderboardEntry[]): LeaderboardEntry[] {
-  return [...entries].sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score
-    if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  })
+export function subscribeLeaderboard(
+  onUpdate: (entries: LeaderboardEntry[]) => void,
+  onError?: (err: unknown) => void,
+): Unsubscribe {
+  const q = query(
+    collection(db, LEADERBOARD_COLLECTION),
+    orderBy('score', 'desc'),
+    limit(50),
+  )
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: LeaderboardEntry[] = snapshot.docs.map((docSnap) => {
+        const d = docSnap.data()
+        return {
+          id: docSnap.id,
+          playerName: typeof d.playerName === 'string' ? d.playerName : 'นักปานิรนาม',
+          subject: d.subject ?? 'math',
+          difficulty: d.difficulty ?? 'easy',
+          score: typeof d.score === 'number' ? d.score : 0,
+          accuracy: typeof d.accuracy === 'number' ? d.accuracy : 0,
+          maxCombo: typeof d.maxCombo === 'number' ? d.maxCombo : 0,
+          createdAt: toIsoDate(d.createdAt),
+        }
+      })
+      onUpdate(items)
+    },
+    (err) => {
+      if (onError) onError(err)
+      try {
+        handleFirestoreError(err, OperationType.LIST, LEADERBOARD_COLLECTION)
+      } catch {
+        // Already logged in structured JSON format
+      }
+    },
+  )
 }
 
-export function recordLeaderboardScore(result: GameResult): SaveScoreOutcome {
-  const existing = loadLeaderboard()
+export async function submitScoreToFirestore(
+  result: GameResult,
+  ownerId: string,
+): Promise<string> {
   const totalAttempts = result.correctCount + result.wrongCount
   const accuracy =
     totalAttempts > 0 ? Math.round((result.correctCount / totalAttempts) * 100) : 0
 
-  const prevBestOverall = existing.length > 0 ? Math.max(...existing.map((e) => e.score)) : -1
-  const prevPersonalEntries = existing.filter(
-    (e) => e.playerName.toLowerCase() === result.playerName.toLowerCase(),
+  const cleanName = (result.playerName.trim() || 'นักปางานวัด').slice(0, 30)
+  const boundedScore = Math.max(0, Math.min(50000, Math.round(result.score)))
+  const boundedAccuracy = Math.max(0, Math.min(100, accuracy))
+  const boundedCombo = Math.max(0, Math.min(200, Math.round(result.maxCombo)))
+
+  try {
+    const ref = await addDoc(collection(db, LEADERBOARD_COLLECTION), {
+      ownerId,
+      playerName: cleanName,
+      subject: result.subject,
+      difficulty: result.difficulty,
+      score: boundedScore,
+      accuracy: boundedAccuracy,
+      maxCombo: boundedCombo,
+      createdAt: serverTimestamp(),
+    })
+    return ref.id
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, LEADERBOARD_COLLECTION)
+  }
+}
+
+export function computeRankOutcome(
+  allEntries: LeaderboardEntry[],
+  result: GameResult,
+  savedEntryId: string | null,
+): SaveScoreOutcome {
+  if (!savedEntryId) {
+    return {
+      entryId: null,
+      overallRank: null,
+      subjectRank: null,
+      isNewBestOverall: false,
+      isNewPersonalBest: false,
+      pointsToNextRank: null,
+      nextRankPlayer: null,
+      savedOnline: false,
+    }
+  }
+
+  const idx = allEntries.findIndex((e) => e.id === savedEntryId)
+  const overallRank = idx >= 0 ? idx + 1 : null
+
+  const sameSubject = allEntries.filter((e) => e.subject === result.subject)
+  const subIdx = sameSubject.findIndex((e) => e.id === savedEntryId)
+  const subjectRank = subIdx >= 0 ? subIdx + 1 : null
+
+  const otherEntries = allEntries.filter((e) => e.id !== savedEntryId)
+  const prevBestOverall =
+    otherEntries.length > 0 ? Math.max(...otherEntries.map((e) => e.score)) : -1
+  const prevPersonal = otherEntries.filter(
+    (e) => e.playerName.toLowerCase() === result.playerName.trim().toLowerCase(),
   )
   const prevPersonalBest =
-    prevPersonalEntries.length > 0
-      ? Math.max(...prevPersonalEntries.map((e) => e.score))
-      : -1
-
-  const entry: LeaderboardEntry = {
-    id: `lb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    playerName: result.playerName.trim() || 'นักปานิรนาม',
-    subject: result.subject,
-    difficulty: result.difficulty,
-    score: result.score,
-    accuracy,
-    maxCombo: result.maxCombo,
-    createdAt: new Date().toISOString(),
-  }
-
-  const allEntries = sortEntries([entry, ...existing]).slice(0, MAX_ENTRIES)
-  try {
-    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(allEntries))
-  } catch {
-    // Ignore storage errors
-  }
-
-  const overallRank = allEntries.findIndex((e) => e.id === entry.id) + 1
-  const sameSubject = allEntries.filter((e) => e.subject === result.subject)
-  const subjectRank = sameSubject.findIndex((e) => e.id === entry.id) + 1
+    prevPersonal.length > 0 ? Math.max(...prevPersonal.map((e) => e.score)) : -1
 
   let pointsToNextRank: number | null = null
   let nextRankPlayer: string | null = null
-  if (overallRank > 1) {
+  if (overallRank !== null && overallRank > 1) {
     const above = allEntries[overallRank - 2]
     if (above) {
-      pointsToNextRank = Math.max(1, above.score - entry.score + 1)
+      pointsToNextRank = Math.max(1, above.score - result.score + 1)
       nextRankPlayer = above.playerName
     }
   }
 
   return {
-    entry,
-    allEntries,
+    entryId: savedEntryId,
     overallRank,
     subjectRank,
     isNewBestOverall: result.score > prevBestOverall && result.score > 0,
     isNewPersonalBest: result.score > prevPersonalBest && result.score > 0,
     pointsToNextRank,
     nextRankPlayer,
+    savedOnline: true,
   }
 }
 
 export function filterLeaderboard(
   entries: LeaderboardEntry[],
   subject: SubjectId | 'all',
-  limit = 10,
+  limitCount = 10,
 ): LeaderboardEntry[] {
   const filtered =
     subject === 'all' ? entries : entries.filter((e) => e.subject === subject)
-  return filtered.slice(0, limit)
+  return filtered.slice(0, limitCount)
 }

@@ -1,12 +1,32 @@
-import { CheckCircle2, Flame, Home, RotateCcw, Sparkles, XCircle } from 'lucide-react'
+import {
+  CheckCircle2,
+  CloudUpload,
+  ExternalLink,
+  Flame,
+  Home,
+  LogIn,
+  RotateCcw,
+  Sparkles,
+  XCircle,
+} from 'lucide-react'
 import type { SaveScoreOutcome } from '../data/leaderboardStore'
-import { DIFFICULTY_META, SUBJECT_LIST, type GameResult } from '../types/game'
+import {
+  DIFFICULTY_META,
+  SUBJECT_LIST,
+  type GameResult,
+  type LeaderboardEntry,
+} from '../types/game'
 import { FestivalLights } from './FestivalLights'
 import { LeaderboardCard } from './LeaderboardCard'
 
 interface SummaryScreenProps {
   result: GameResult
   outcome: SaveScoreOutcome
+  leaderboard: LeaderboardEntry[]
+  savingOnline: boolean
+  saveError: string | null
+  popupBlocked: boolean
+  onSignInAndSave: () => void
   onPlayAgain: () => void
   onBackHome: () => void
 }
@@ -43,6 +63,11 @@ function getMedal(score: number): { emoji: string; title: string; badgeClass: st
 export function SummaryScreen({
   result,
   outcome,
+  leaderboard,
+  savingOnline,
+  saveError,
+  popupBlocked,
+  onSignInAndSave,
   onPlayAgain,
   onBackHome,
 }: SummaryScreenProps) {
@@ -64,8 +89,14 @@ export function SummaryScreen({
           <div className="text-5xl sm:text-6xl">{medal.emoji}</div>
 
           <p className="mt-2 font-display text-base font-bold text-amber-100 sm:text-lg">
-            ผู้เล่น: <span className="text-amber-300">{result.playerName}</span> • อันดับที่{' '}
-            <span className="text-emerald-300">#{outcome.overallRank}</span> บน Leaderboard
+            ผู้เล่น: <span className="text-amber-300">{result.playerName}</span>
+            {outcome.overallRank !== null && (
+              <>
+                {' '}
+                • อันดับที่{' '}
+                <span className="text-emerald-300">#{outcome.overallRank}</span> ออนไลน์
+              </>
+            )}
           </p>
 
           <div
@@ -83,25 +114,76 @@ export function SummaryScreen({
             <span className="ml-2 text-xl font-semibold text-amber-100">คะแนน</span>
           </div>
 
-          {/* Motivation Banner */}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-            {outcome.isNewBestOverall && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-400/25 px-3 py-1 text-xs font-bold text-amber-200 sm:text-sm">
-                <Sparkles className="h-3.5 w-3.5" />
-                สถิติสูงสุดใหม่ของตาราง!
+          {/* Online Save Status / Motivation Banner */}
+          <div className="mt-3 flex flex-col items-center justify-center gap-2">
+            {savingOnline && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/50 bg-sky-500/20 px-3.5 py-1 text-xs font-semibold text-sky-100">
+                <CloudUpload className="h-3.5 w-3.5 animate-bounce" />
+                กำลังบันทึกคะแนนขึ้น Leaderboard ออนไลน์...
               </span>
             )}
-            {!outcome.isNewBestOverall && outcome.isNewPersonalBest && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/60 bg-emerald-500/25 px-3 py-1 text-xs font-bold text-emerald-200 sm:text-sm">
-                <Sparkles className="h-3.5 w-3.5" />
-                ทำลายสถิติเดิมของตัวเองสำเร็จ!
-              </span>
+
+            {!savingOnline && !outcome.savedOnline && (
+              <div className="mt-1 flex flex-col items-center gap-2 rounded-2xl border border-amber-300/50 bg-black/30 p-3.5">
+                <p className="text-xs text-amber-100 sm:text-sm">
+                  เข้าสู่ระบบด้วย Google เพื่อส่งคะแนนนี้ขึ้นกระดาน Leaderboard ร่วมกับทุกเครื่อง!
+                </p>
+                <button
+                  type="button"
+                  onClick={onSignInAndSave}
+                  className="inline-flex items-center gap-2 rounded-xl bg-sky-400 px-4 py-2 font-display text-sm font-extrabold text-indigo-950 shadow hover:bg-sky-300 cursor-pointer"
+                >
+                  <LogIn className="h-4 w-4" />
+                  เข้าสู่ระบบ Google & บันทึกคะแนนออนไลน์
+                </button>
+              </div>
             )}
-            {outcome.pointsToNextRank !== null && outcome.nextRankPlayer && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-orange-300/50 bg-orange-500/20 px-3 py-1 text-xs font-semibold text-orange-100 sm:text-sm">
-                <Flame className="h-3.5 w-3.5 text-orange-300" />
-                อีกเพียง {outcome.pointsToNextRank.toLocaleString()} คะแนน จะแซง {outcome.nextRankPlayer} ขึ้นอันดับ #{outcome.overallRank - 1}!
-              </span>
+
+            {saveError && (
+              <div className="flex flex-wrap items-center justify-center gap-2 rounded-xl border border-rose-400/50 bg-rose-950/70 px-3.5 py-2 text-xs text-rose-100">
+                <span>{saveError}</span>
+                {popupBlocked && typeof window !== 'undefined' && (
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 font-bold text-indigo-950"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Open in Browser to Sign In
+                  </a>
+                )}
+              </div>
+            )}
+
+            {outcome.savedOnline && (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-200">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  บันทึกขึ้น Leaderboard ออนไลน์แล้ว
+                </span>
+                {outcome.isNewBestOverall && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-400/25 px-3 py-1 text-xs font-bold text-amber-200 sm:text-sm">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    สถิติสูงสุดใหม่ของตาราง!
+                  </span>
+                )}
+                {!outcome.isNewBestOverall && outcome.isNewPersonalBest && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/60 bg-emerald-500/25 px-3 py-1 text-xs font-bold text-emerald-200 sm:text-sm">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    ทำลายสถิติเดิมของตัวเองสำเร็จ!
+                  </span>
+                )}
+                {outcome.pointsToNextRank !== null &&
+                  outcome.nextRankPlayer &&
+                  outcome.overallRank !== null && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-orange-300/50 bg-orange-500/20 px-3 py-1 text-xs font-semibold text-orange-100 sm:text-sm">
+                      <Flame className="h-3.5 w-3.5 text-orange-300" />
+                      อีกเพียง {outcome.pointsToNextRank.toLocaleString()} คะแนน จะแซง{' '}
+                      {outcome.nextRankPlayer} ขึ้นอันดับ #{outcome.overallRank - 1}!
+                    </span>
+                  )}
+              </div>
             )}
           </div>
 
@@ -147,12 +229,12 @@ export function SummaryScreen({
           </button>
         </div>
 
-        {/* Leaderboard */}
+        {/* Live Online Leaderboard */}
         <LeaderboardCard
-          entries={outcome.allEntries}
-          highlightEntryId={outcome.entry.id}
+          entries={leaderboard}
+          highlightEntryId={outcome.entryId ?? undefined}
           initialFilter="all"
-          title="🏆 อันดับคะแนน Leaderboard"
+          title="🏆 อันดับคะแนน Leaderboard ออนไลน์"
         />
 
         {/* Wrong Answers Review */}

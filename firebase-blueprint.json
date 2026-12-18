@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "Public arcade score record for the Thai Temple Fair Balloon-Dart game (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authenticated player who submitted this score.",
+          "maxLength": 128
+        },
+        "playerName": {
+          "type": "string",
+          "description": "Display nickname chosen by the player.",
+          "maxLength": 30
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject category played.",
+          "enum": ["math", "english", "science_social", "custom"]
+        },
+        "difficulty": {
+          "type": "string",
+          "description": "Difficulty level played.",
+          "enum": ["easy", "medium", "hard"]
+        },
+        "score": {
+          "type": "number",
+          "description": "Total points scored in the 60-second round (0 to 50000)."
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "Percentage accuracy (0 to 100)."
+        },
+        "maxCombo": {
+          "type": "number",
+          "description": "Highest consecutive correct combo achieved (0 to 200)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the score was recorded."
+        }
+      },
+      "required": [
+        "ownerId",
+        "playerName",
+        "subject",
+        "difficulty",
+        "score",
+        "accuracy",
+        "maxCombo",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{entryId}": {
+      "schema": "LeaderboardEntry",
+      "description": "Shared public leaderboard scores readable across all devices; immutable once created by an authenticated player."
+    }
+  }
+}
