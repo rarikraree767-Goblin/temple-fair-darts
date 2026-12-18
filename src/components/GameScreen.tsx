@@ -98,6 +98,9 @@ export function GameScreen({
   const finishedRef = useRef(false)
   const mutedRef = useRef(muted)
   const feedbackTimerRef = useRef<number | null>(null)
+  const roundTransitioningRef = useRef(false)
+  const nextRoundTimerRef = useRef<number | null>(null)
+  const speakTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     mutedRef.current = muted
@@ -136,6 +139,16 @@ export function GameScreen({
   }, [subject, difficulty, customQuestions])
 
   const loadNextRound = useCallback(() => {
+    if (nextRoundTimerRef.current) {
+      window.clearTimeout(nextRoundTimerRef.current)
+      nextRoundTimerRef.current = null
+    }
+    if (speakTimerRef.current) {
+      window.clearTimeout(speakTimerRef.current)
+      speakTimerRef.current = null
+    }
+    roundTransitioningRef.current = false
+
     const q = getNextQuestion()
     questionRef.current = q
     setCurrentQuestion(q)
@@ -153,13 +166,27 @@ export function GameScreen({
     )
 
     if (q.speakText && !mutedRef.current) {
-      speakWord(q.speakText, mutedRef.current)
+      const wordToSpeak = q.speakText
+      speakTimerRef.current = window.setTimeout(() => {
+        speakTimerRef.current = null
+        if (!finishedRef.current && !mutedRef.current) {
+          speakWord(wordToSpeak, mutedRef.current)
+        }
+      }, 180)
     }
   }, [difficulty, getNextQuestion])
 
   const finishGame = useCallback(() => {
     if (finishedRef.current) return
     finishedRef.current = true
+    if (nextRoundTimerRef.current) {
+      window.clearTimeout(nextRoundTimerRef.current)
+      nextRoundTimerRef.current = null
+    }
+    if (speakTimerRef.current) {
+      window.clearTimeout(speakTimerRef.current)
+      speakTimerRef.current = null
+    }
     stopSpeech()
     soundEngine.playTimeUp()
     onFinish({
@@ -233,7 +260,7 @@ export function GameScreen({
 
       // Answer balloons
       const q = questionRef.current
-      if (!q) return
+      if (!q || roundTransitioningRef.current) return
 
       if (balloon.isCorrect) {
         correctCountRef.current += 1
@@ -248,12 +275,16 @@ export function GameScreen({
         feverRef.current = isNowFever
         setFeverMode(isNowFever)
 
-        if (!wasFever && isNowFever) {
+        const justEnteredFever = !wasFever && isNowFever
+        if (justEnteredFever) {
           feverCountRef.current += 1
           soundEngine.playFeverStart()
           showBanner('info', '🔥 FEVER MODE! ไฟงานวัดจัดเต็ม คะแนนคูณ 2!')
         } else {
           soundEngine.playCorrect(comboRef.current)
+          if (q.speakText) {
+            showBanner('info', `✅ ถูกต้อง! ${q.explanation}`)
+          }
         }
 
         const base = DIFFICULTY_META[difficulty].basePoints
@@ -272,22 +303,24 @@ export function GameScreen({
           ),
         )
 
-        if (q.speakText && !mutedRef.current) {
-          speakWord(q.speakText, mutedRef.current)
-        }
+        const transitionDelay = q.speakText ? 1500 : 550
 
         if (q.mode === 'category') {
           foundInCategoryRef.current.add(balloon.label)
           setCategoryFound(foundInCategoryRef.current.size)
           if (foundInCategoryRef.current.size >= q.correctAnswers.length) {
-            window.setTimeout(() => {
+            roundTransitioningRef.current = true
+            nextRoundTimerRef.current = window.setTimeout(() => {
+              nextRoundTimerRef.current = null
               if (!finishedRef.current) loadNextRound()
-            }, 340)
+            }, transitionDelay)
           }
         } else {
-          window.setTimeout(() => {
+          roundTransitioningRef.current = true
+          nextRoundTimerRef.current = window.setTimeout(() => {
+            nextRoundTimerRef.current = null
             if (!finishedRef.current) loadNextRound()
-          }, 300)
+          }, transitionDelay)
         }
       } else {
         // Wrong answer
@@ -424,6 +457,8 @@ export function GameScreen({
       observer.disconnect()
       stopSpeech()
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current)
+      if (nextRoundTimerRef.current) window.clearTimeout(nextRoundTimerRef.current)
+      if (speakTimerRef.current) window.clearTimeout(speakTimerRef.current)
     }
   }, [loadNextRound])
 
