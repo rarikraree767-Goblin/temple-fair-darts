@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Flame, Timer, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { soundEngine } from '../audio/soundEffects'
-import { speakWord, stopSpeech } from '../audio/speech'
+import { speakWord, stopSpeech, unlockSpeechAudio } from '../audio/speech'
 import { getEnglishQuestions } from '../data/englishBank'
 import { generateMathQuestion } from '../data/mathGenerator'
 import { getScienceSocialQuestions } from '../data/scienceSocialBank'
@@ -530,6 +530,7 @@ export function GameScreen({
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    unlockSpeechAudio()
     e.currentTarget.setPointerCapture(e.pointerId)
     const { x, y, isTouch } = getPointerCoords(e)
     if (DIFFICULTY_META[difficulty].dragAim) {
@@ -664,7 +665,10 @@ export function GameScreen({
             {currentQuestion?.speakText && (
               <button
                 type="button"
-                onClick={() => speakWord(currentQuestion.speakText!, false)}
+                onClick={() => {
+                  unlockSpeechAudio()
+                  speakWord(currentQuestion.speakText!, false)
+                }}
                 className="inline-flex items-center gap-1 rounded-xl bg-sky-500/25 border border-sky-300/50 px-3 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-500/40 cursor-pointer sm:text-sm"
               >
                 <Volume2 className="h-4 w-4" />

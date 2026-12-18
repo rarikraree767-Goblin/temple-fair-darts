@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { soundEngine } from './audio/soundEffects'
+import { unlockSpeechAudio } from './audio/speech'
 import { GameScreen } from './components/GameScreen'
 import { HomeScreen } from './components/HomeScreen'
 import { SummaryScreen } from './components/SummaryScreen'
@@ -58,6 +59,7 @@ export default function App() {
   }
 
   const startGame = (overrideSubject?: SubjectId) => {
+    unlockSpeechAudio()
     if (overrideSubject) {
       setSubject(overrideSubject)
     }
